@@ -1095,6 +1095,7 @@ jobs:
           persist-credentials: false
 
       - name: Announce new container
+        id: announce
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANNOUNCE_WEBHOOK: ${{ secrets.DISCORD_ANNOUNCE_WEBHOOK || secrets.DISCORD_WEBHOOK }}
@@ -1108,26 +1109,35 @@ jobs:
         run: |
           set -e
           [ -f .daemonless/config.yaml ] || exit 0
-          [ -n "$ANNOUNCE_WEBHOOK" ] || exit 0
 
           # Announce a new container fleet addition exactly once: on its very first
           # successful build on main. Query GitHub Actions API for any prior successful
-          # run on main (ignoring the current run and any runs with run_number >= current).
-          PRIOR_SUCCESSES=$(curl -sS \
+          # non-PR run on this repo's main branch (?branch=main also returns fork PRs
+          # opened from a branch named main).
+          PRIOR_SUCCESSES=$(curl -fsS \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${REPO}/actions/runs?branch=main&status=success&per_page=10" \
-            | jq --arg current_id "$RUN_ID" --arg current_run "$RUN_NUMBER" \
-                 '[.workflow_runs[] | select((.id | tostring) != $current_id and .run_number < ($current_run | tonumber))] | length')
+            "https://api.github.com/repos/${REPO}/actions/runs?branch=main&status=success&per_page=100" \
+            | jq --arg current_id "$RUN_ID" --arg current_run "$RUN_NUMBER" --arg repo "$REPO" \
+                 '[.workflow_runs[] | select(
+                    (.id | tostring) != $current_id
+                    and .run_number < ($current_run | tonumber)
+                    and .event != "pull_request"
+                    and .event != "pull_request_target"
+                    and (.head_repository.full_name // $repo) == $repo
+                  )] | length')
 
           [ "$PRIOR_SUCCESSES" -eq 0 ] || exit 0
+          echo "is_new=true" >> "$GITHUB_OUTPUT"
+
+          [ -n "$ANNOUNCE_WEBHOOK" ] || exit 0
 
           SHORT_SHA="${COMMIT_SHA:0:7}"
           COMMIT_URL="${SERVER_URL}/${REPO}/commit/${COMMIT_SHA}"
 
           DESCRIPTION=""
           if [ -f compose.yaml ]; then
-            DESCRIPTION=$(yq '.["x-daemonless"].description // ""' compose.yaml) || DESCRIPTION=""
+            DESCRIPTION=$(yq -r '.["x-daemonless"].description // ""' compose.yaml) || DESCRIPTION=""
           fi
 
           # Discord can't render SVG thumbnails, so rasterize those to PNG.
@@ -1177,3 +1187,25 @@ jobs:
               --data-binary "@$RUNNER_TEMP/announce.json" \
               "$ANNOUNCE_WEBHOOK"
           fi
+
+      - name: Create catalog dispatch token
+        id: catalog-dispatch-token
+        if: steps.announce.outputs.is_new == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.DISPATCH_APP_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
+          owner: daemonless
+          repositories: daemonless
+
+      - name: Trigger catalog rebuild
+        if: steps.announce.outputs.is_new == 'true' && steps.catalog-dispatch-token.outputs.token != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.catalog-dispatch-token.outputs.token }}
+          IMAGE: ${{ inputs.image_name }}
+        run: |
+          gh api repos/daemonless/daemonless/dispatches \
+            -f event_type=catalog-update \
+            -f "client_payload[image]=$IMAGE"
