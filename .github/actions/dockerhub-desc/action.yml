@@ -44,10 +44,10 @@ runs:
           exit 0
         fi
 
-        TITLE=$(yq -r '.["x-daemonless"].title // empty' compose.yaml)
-        DESC=$(yq -r '.["x-daemonless"].description // empty' compose.yaml)
-        UPSTREAM=$(yq -r '.["x-daemonless"].upstream_url // empty' compose.yaml)
-        WEBSITE=$(yq -r '.["x-daemonless"].web_url // empty' compose.yaml)
+        TITLE=$(yq -r '.["x-daemonless"].title // ""' compose.yaml)
+        DESC=$(yq -r '.["x-daemonless"].description // ""' compose.yaml)
+        UPSTREAM=$(yq -r '.["x-daemonless"].upstream_url // ""' compose.yaml)
+        WEBSITE=$(yq -r '.["x-daemonless"].web_url // ""' compose.yaml)
         MLOCK=$(yq -r '.["x-daemonless"].mlock // false' compose.yaml)
         SYSVIPC=$(yq -r '.services[].annotations["org.freebsd.jail.allow.sysvipc"] // false' compose.yaml 2>/dev/null || echo "false")
 
