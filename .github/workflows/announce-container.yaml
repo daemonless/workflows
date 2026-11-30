@@ -144,6 +144,7 @@ jobs:
           repositories: daemonless
 
       - name: Trigger catalog rebuild
+        id: catalog-dispatch
         if: inputs.update_catalog && steps.catalog-dispatch-token.outputs.token != ''
         continue-on-error: true
         env:
@@ -153,3 +154,10 @@ jobs:
           gh api repos/daemonless/daemonless/dispatches \
             -f event_type=catalog-update \
             -f "client_payload[image]=$IMAGE"
+
+      - name: Warn on catalog dispatch failure
+        if: >-
+          inputs.update_catalog
+          && (steps.catalog-dispatch-token.outcome != 'success' || steps.catalog-dispatch.outcome != 'success')
+        run: |
+          echo "::warning::Failed to dispatch catalog-update to daemonless/daemonless; verify daemonless-dispatch App access"
