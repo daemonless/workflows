@@ -1061,7 +1061,7 @@ jobs:
     permissions: {}
     steps:
       # Dispatch as the daemonless-dispatch App (installed on daemonless-io
-      # only) so the deploy run is attributed to a bot, not to a PAT owner.
+      # and daemonless) so the deploy run is attributed to a bot, not to a PAT owner.
       - uses: actions/create-github-app-token@v3
         id: dispatch-token
         with:
@@ -1079,11 +1079,13 @@ jobs:
             -f "client_payload[image]=$IMAGE"
 
   # Announce genuinely new images to a dedicated Discord channel. Runs once
-  # after the whole build matrix (not per variant/arch leg) so a new image
-  # with multiple variants doesn't post multiple announcements.
+  # after the whole build matrix, SBOM commit, and manifest lists complete so
+  # catalog-update sees sbom.json and published tags immediately.
   announce-new-container:
-    needs: build
-    if: success() && github.event_name != 'pull_request' && github.ref_name == 'main'
+    needs: [build, test-compose, commit-sbom, create-manifests]
+    if: >-
+      always() && !failure() && !cancelled() && github.event_name != 'pull_request' && github.ref_name == 'main'
+      && (needs.build.result == 'success' || needs.test-compose.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1200,6 +1202,7 @@ jobs:
           repositories: daemonless
 
       - name: Trigger catalog rebuild
+        id: catalog-dispatch
         if: steps.announce.outputs.is_new == 'true' && steps.catalog-dispatch-token.outputs.token != ''
         continue-on-error: true
         env:
@@ -1209,3 +1212,10 @@ jobs:
           gh api repos/daemonless/daemonless/dispatches \
             -f event_type=catalog-update \
             -f "client_payload[image]=$IMAGE"
+
+      - name: Warn on catalog dispatch failure
+        if: >-
+          steps.announce.outputs.is_new == 'true'
+          && (steps.catalog-dispatch-token.outcome != 'success' || steps.catalog-dispatch.outcome != 'success')
+        run: |
+          echo "::warning::Failed to dispatch catalog-update to daemonless/daemonless; verify daemonless-dispatch App access"
