@@ -62,7 +62,7 @@ env:
   REGISTRY: ghcr.io
   # The dbuild release this workflow runs. Bump it here by PR; inputs.dbuild_ref
   # overrides it for testing unreleased dbuild only.
-  DBUILD_REF: v1.13.1
+  DBUILD_REF: v1.14.0
 
 jobs:
   # Detect which variants exist and build dynamic matrix
