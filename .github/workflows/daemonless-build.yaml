@@ -285,7 +285,7 @@ jobs:
           echo "pw=$pw" >> "$GITHUB_OUTPUT"
 
       - name: Build in FreeBSD VM (${{ matrix.tag }}${{ matrix.arch_suffix }})
-        uses: vmactions/freebsd-vm@v1.6.0
+        uses: vmactions/freebsd-vm@v1.6.1
         env:
           # A debug run or PR publishes nothing, so its VM gets no push
           # credentials; builds fall back to unauthenticated API calls.
@@ -682,7 +682,7 @@ jobs:
           echo "pw=$pw" >> "$GITHUB_OUTPUT"
 
       - name: Test in FreeBSD VM
-        uses: vmactions/freebsd-vm@v1.6.0
+        uses: vmactions/freebsd-vm@v1.6.1
         env:
           FETCH_REF: ${{ inputs.dbuild_ref || env.DBUILD_REF }}
           IMAGE_NAME: ${{ inputs.image_name }}
