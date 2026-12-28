@@ -17,12 +17,24 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Tag to rebuild (blank = all)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  actions: read
 
 jobs:
   build:
     uses: daemonless/workflows/.github/workflows/daemonless-build.yaml@v1
     with:
       image_name: radarr
+      variant: ${{ inputs.variant }}
     secrets: inherit
 ```
 
@@ -51,7 +63,9 @@ jobs:
 
 ## Canaries
 
-These images call `@main`, so a change is built before `v1` moves:
+Representative images to test workflow changes against before moving `v1`
+(point a canary repo or test PR at `@main` first; all four currently call
+`@v1` on their default branch):
 
 | image | covers |
 |---|---|
