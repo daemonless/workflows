@@ -287,9 +287,11 @@ jobs:
       - name: Build in FreeBSD VM (${{ matrix.tag }}${{ matrix.arch_suffix }})
         uses: vmactions/freebsd-vm@v1.6.1
         env:
-          # A debug run or PR publishes nothing, so its VM gets no push
-          # credentials; builds fall back to unauthenticated API calls.
-          GITHUB_TOKEN: ${{ github.event_name != 'pull_request' && steps.vnc.outputs.pw == '' && secrets.GITHUB_TOKEN || '' }}
+          # Pass GITHUB_TOKEN on non-VNC runs so daemonless fetch authenticates
+          # against api.github.com on PRs too (GitHub Actions forces fork PR
+          # tokens read-only, and push steps stay gated off on pull_request).
+          # Keep push-only Docker Hub credentials blank on PRs and VNC runs.
+          GITHUB_TOKEN: ${{ steps.vnc.outputs.pw == '' && secrets.GITHUB_TOKEN || '' }}
           GITHUB_ACTOR: ${{ github.actor }}
           DOCKERHUB_USERNAME: ${{ github.event_name != 'pull_request' && steps.vnc.outputs.pw == '' && secrets.DOCKERHUB_USERNAME || '' }}
           DOCKERHUB_TOKEN: ${{ github.event_name != 'pull_request' && steps.vnc.outputs.pw == '' && secrets.DOCKERHUB_TOKEN || '' }}
@@ -563,7 +565,7 @@ jobs:
 
       - name: Build and test (linux/${{ matrix.arch }})
         env:
-          GITHUB_TOKEN: ${{ github.event_name != 'pull_request' && secrets.GITHUB_TOKEN || '' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DOCKERHUB_USERNAME: ${{ github.event_name != 'pull_request' && secrets.DOCKERHUB_USERNAME || '' }}
           DOCKERHUB_TOKEN: ${{ github.event_name != 'pull_request' && secrets.DOCKERHUB_TOKEN || '' }}
           DBUILD_REGISTRY: ${{ inputs.registry }}
