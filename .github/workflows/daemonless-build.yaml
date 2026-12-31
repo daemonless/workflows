@@ -312,6 +312,13 @@ jobs:
           envs: "GITHUB_TOKEN GITHUB_ACTOR DOCKERHUB_USERNAME DOCKERHUB_TOKEN DBUILD_REGISTRY FETCH_REF IMAGE_NAME"
           prepare: |
             set -e
+            # Bypass GitHub Actions host dnsmasq (outbound-proxy returns 127.0.0.2
+            # for api.github.com, which is unreachable inside the FreeBSD VM).
+            # Keep the SLIRP resolver last as a fallback.
+            slirp_ns=$(awk '/^nameserver / { print $2; exit }' /etc/resolv.conf 2>/dev/null || true)
+            printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+            if [ -n "$slirp_ns" ]; then printf 'nameserver %s\n' "$slirp_ns" >> /etc/resolv.conf; fi
+
             # Create 4GB swap for heavy builds
             dd if=/dev/zero of=/swapfile bs=1m count=4096
             chmod 0600 /swapfile
@@ -698,6 +705,13 @@ jobs:
           envs: "FETCH_REF IMAGE_NAME"
           prepare: |
             set -e
+            # Bypass GitHub Actions host dnsmasq (outbound-proxy returns 127.0.0.2
+            # for api.github.com, which is unreachable inside the FreeBSD VM).
+            # Keep the SLIRP resolver last as a fallback.
+            slirp_ns=$(awk '/^nameserver / { print $2; exit }' /etc/resolv.conf 2>/dev/null || true)
+            printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+            if [ -n "$slirp_ns" ]; then printf 'nameserver %s\n' "$slirp_ns" >> /etc/resolv.conf; fi
+
             # Install build tools from pinned bundle
             fetch -qo /tmp/build-tools.tar.gz \
               "https://github.com/daemonless/build-tools/releases/download/${{ needs.detect.outputs.build_tools_ref }}/${{ needs.detect.outputs.build_tools_ref }}.tar.gz"
